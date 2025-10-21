@@ -103,6 +103,11 @@ double getTime() {
     return (double)t.tv_sec + (double)t.tv_usec / 1e6;
 }
 
+double elapsedTimeNs(std::chrono::duration<double> d)
+{
+    return d.count();
+}
+
 bool g_running = false;
 
 template <class T> class GPU_Test {
@@ -465,6 +470,7 @@ void listenClients(std::vector<int> clientFd, std::vector<pid_t> clientPid,
     std::vector<bool> clientFaulty;
 
     time_t startTime = time(0);
+    auto steadyStartTime = std::chrono::steady_clock::now();
 
     for (size_t i = 0; i < clientFd.size(); ++i) {
         clientTemp.push_back(0);
@@ -484,6 +490,9 @@ void listenClients(std::vector<int> clientFd, std::vector<pid_t> clientPid,
         (changeCount = select(maxHandle + 1, &waitHandles, NULL, NULL, NULL))) {
         size_t thisTime = time(0);
         struct timespec thisTimeSpec;
+
+        const auto steadyNow = std::chrono::steady_clock::now();
+
         clock_gettime(CLOCK_REALTIME, &thisTimeSpec);
 
         // Going through all descriptors
@@ -533,10 +542,11 @@ void listenClients(std::vector<int> clientFd, std::vector<pid_t> clientPid,
 
         // Printing progress (if a child has initted already)
         if (childReport) {
+            double elapsedTime = elapsedTimeNs(steadyNow - steadyStartTime);
             float elapsed =
                 fminf((float)(thisTime - startTime) / (float)runTime * 100.0f,
                       100.0f);
-            printf("\r%.1f%%  ", elapsed);
+            printf("\r[%.3f] %.1f%%  ", elapsedTime, elapsed);
             printf("proc'd: ");
             for (size_t i = 0; i < clientCalcs.size(); ++i) {
                 printf("%d (%.0f Gflop/s) ", clientCalcs.at(i),
