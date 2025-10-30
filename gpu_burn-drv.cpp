@@ -103,9 +103,9 @@ double getTime() {
     return (double)t.tv_sec + (double)t.tv_usec / 1e6;
 }
 
-double elapsedTimeNs(std::chrono::duration<double> d)
+double timestamp(std::chrono::system_clock::time_point d)
 {
-    return d.count();
+    return std::chrono::duration<double>(d.time_since_epoch()).count();
 }
 
 bool g_running = false;
@@ -491,7 +491,7 @@ void listenClients(std::vector<int> clientFd, std::vector<pid_t> clientPid,
         size_t thisTime = time(0);
         struct timespec thisTimeSpec;
 
-        const auto steadyNow = std::chrono::steady_clock::now();
+        const auto highResNow = std::chrono::system_clock::now();
 
         clock_gettime(CLOCK_REALTIME, &thisTimeSpec);
 
@@ -542,11 +542,10 @@ void listenClients(std::vector<int> clientFd, std::vector<pid_t> clientPid,
 
         // Printing progress (if a child has initted already)
         if (childReport) {
-            double elapsedTime = elapsedTimeNs(steadyNow - steadyStartTime);
             float elapsed =
                 fminf((float)(thisTime - startTime) / (float)runTime * 100.0f,
                       100.0f);
-            printf("\r[%.3f] %.1f%%  ", elapsedTime, elapsed);
+            printf("\r[%.3f] %.1f%%  ", timestamp(highResNow), elapsed);
             printf("proc'd: ");
             for (size_t i = 0; i < clientCalcs.size(); ++i) {
                 printf("%d (%.0f Gflop/s) ", clientCalcs.at(i),
